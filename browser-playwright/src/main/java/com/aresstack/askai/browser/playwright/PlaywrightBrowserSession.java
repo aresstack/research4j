@@ -785,6 +785,12 @@ final class PlaywrightBrowserSession implements BrowserSession, EngineGroupSessi
                                 "structured page capture unavailable"));
                         break;
                     }
+                    if (com.aresstack.askai.browser.search.engine.BrowserSearchEngineCatalog
+                            .isSearchPage(engine.getId())) {
+                        // A search page of the user's own (an intranet portal) lists the site's own pages as its
+                        // hits; a public engine's own pages (verticals, settings) are never results.
+                        document = document.withOwnSiteAsResults();
+                    }
                     java.util.Set<String> results = externalTargets(document);
                     if (!results.isEmpty() && !resultPagesRead.add(results)) {
                         attempts.add(attempt(host,

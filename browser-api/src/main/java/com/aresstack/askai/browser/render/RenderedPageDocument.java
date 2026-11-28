@@ -57,6 +57,41 @@ public final class RenderedPageDocument {
         this.containersById = Collections.unmodifiableMap(byId);
     }
 
+    /**
+     * This page as the result page of a site's OWN search (an intranet portal, Angelo 28.11.2026): its hits are the
+     * site's own pages, so a link to the page's own host or domain counts as a result target like an external one.
+     * Links back to the search page itself (same address without query: pager, category tabs, the search form) stay
+     * the engine's own; they are never hits.
+     */
+    public RenderedPageDocument withOwnSiteAsResults() {
+        String searchPath = withoutQuery(pageUrl);
+        List<RenderedLinkDescriptor> mapped = new java.util.ArrayList<RenderedLinkDescriptor>(links.size());
+        for (RenderedLinkDescriptor link : links) {
+            String target = link.resolvedTargetUrl.isEmpty() ? link.rawHref : link.resolvedTargetUrl;
+            boolean ownSite = link.domainClassification != com.aresstack.askai.browser.domain.DomainClassification
+                    .EXTERNAL_DOMAIN;
+            mapped.add(!ownSite || withoutQuery(target).equals(searchPath) ? link : new RenderedLinkDescriptor(
+                    link.linkId, link.containerId, link.rawHref, link.resolvedTargetUrl,
+                    link.redirectResolutionStatus, link.visibleText, link.surroundingTextExcerpt,
+                    link.nearestHeadingText, link.displayedDomainText,
+                    com.aresstack.askai.browser.domain.DomainClassification.EXTERNAL_DOMAIN, link.visible,
+                    link.boundingBox, link.insideHeading));
+        }
+        return new RenderedPageDocument(snapshotId, snapshotGeneration, pageUrl, pageTitle, viewport,
+                documentFingerprint, rootContainerIds, containers, mapped, captureTruncated, captureWarnings);
+    }
+
+    private static String withoutQuery(String url) {
+        String plain = url == null ? "" : url;
+        for (char stop : new char[]{'?', '#'}) {
+            int at = plain.indexOf(stop);
+            if (at >= 0) {
+                plain = plain.substring(0, at);
+            }
+        }
+        return plain.endsWith("/") ? plain.substring(0, plain.length() - 1) : plain;
+    }
+
     /** @return the container, or null when unknown IN THIS snapshot. */
     public RenderedContainerDescriptor container(String containerId) {
         return containersById.get(containerId);

@@ -338,6 +338,30 @@ public class PlaywrightBrowserSessionTest {
         assertEquals(3, hits.getItems().size());
     }
 
+    /**
+     * Angelo 28.11.2026: an intranet portal lists its hits on its OWN host (documents of the portal itself). Those are
+     * the results, not the engine's menu: the search must deliver them.
+     */
+    @Test
+    public void anIntranetPortalsHitsOnItsOwnHostAreDelivered() throws Exception {
+        FakeDriver driver = new FakeDriver();
+        String find = "http://intranet.test/suche?q=trennungsgeld";
+        driver.byUrl.put(find, state(find, "Suche", "Ergebnisse",
+                "Startseite", "http://intranet.test/",
+                "Hilfe", "http://intranet.test/hilfe",
+                "Trennungsgeld Merkblatt", "http://intranet.test/dokumente/trennungsgeld-merkblatt",
+                "Trennungsgeld Antrag", "http://intranet.test/dokumente/trennungsgeld-antrag",
+                "Trennungsgeldverordnung Hinweise", "http://intranet.test/dokumente/tgv-hinweise"));
+        PlaywrightBrowserSession s = session(driver,
+                com.aresstack.askai.browser.search.engine.EngineAcquisitionMode.ALL_ENABLED);
+        s.setSearchEngines(java.util.Collections.singletonList(com.aresstack.askai.browser.search.engine
+                .BrowserSearchEngineCatalog.byId("http://intranet.test/suche?q={query}")));
+
+        WebSearchResult hits = s.search("trennungsgeld");
+
+        assertTrue("the portal's own documents are its hits: " + hits.getAttempts(), hits.getItems().size() >= 3);
+    }
+
     /** Without a chat (the research browser of its own) the search keeps working on the session's page. */
     @Test
     public void aBrowserOfItsOwnSearchesWithoutAnExtraTab() throws Exception {
