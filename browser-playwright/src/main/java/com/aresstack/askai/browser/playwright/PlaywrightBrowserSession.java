@@ -762,8 +762,11 @@ final class PlaywrightBrowserSession implements BrowserSession, EngineGroupSessi
                         break; // the user solves it manually; no deeper pages on a challenged family
                     }
                     // Transit semantics only exist for PUBLIC engines; an IP/localhost dev world has no
-                    // engine navigation to hide, so it never marks itself as transit.
+                    // engine navigation to hide, so it never marks itself as transit. Nor does a search page of
+                    // the user's own (an intranet portal): its documents live on its host and are the sources.
                     if (!host.isEmpty() && !providerHosts.contains(host)
+                            && !com.aresstack.askai.browser.search.engine.BrowserSearchEngineCatalog
+                                    .isSearchPage(engine.getId())
                             && pageIdentity.getHostKind()
                                     == com.aresstack.askai.browser.domain.HostKind.REGISTERED_NAME) {
                         providerHosts.add(host);

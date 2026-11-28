@@ -61,7 +61,8 @@ public final class RenderedPageDocument {
      * This page as the result page of a site's OWN search (an intranet portal, Angelo 28.11.2026): its hits are the
      * site's own pages, so a link to the page's own host or domain counts as a result target like an external one.
      * Links back to the search page itself (same address without query: pager, category tabs, the search form) stay
-     * the engine's own; they are never hits.
+     * the engine's own; they are never hits. Neither are the site's own links in its page chrome (navigation, header,
+     * footer, search form): start page, help and login are menus, not documents.
      */
     public RenderedPageDocument withOwnSiteAsResults() {
         String searchPath = withoutQuery(pageUrl);
@@ -70,7 +71,8 @@ public final class RenderedPageDocument {
             String target = link.resolvedTargetUrl.isEmpty() ? link.rawHref : link.resolvedTargetUrl;
             boolean ownSite = link.domainClassification != com.aresstack.askai.browser.domain.DomainClassification
                     .EXTERNAL_DOMAIN;
-            mapped.add(!ownSite || withoutQuery(target).equals(searchPath) ? link : new RenderedLinkDescriptor(
+            boolean menu = withoutQuery(target).equals(searchPath) || insidePageChrome(link.containerId);
+            mapped.add(!ownSite || menu ? link : new RenderedLinkDescriptor(
                     link.linkId, link.containerId, link.rawHref, link.resolvedTargetUrl,
                     link.redirectResolutionStatus, link.visibleText, link.surroundingTextExcerpt,
                     link.nearestHeadingText, link.displayedDomainText,
@@ -79,6 +81,24 @@ public final class RenderedPageDocument {
         }
         return new RenderedPageDocument(snapshotId, snapshotGeneration, pageUrl, pageTitle, viewport,
                 documentFingerprint, rootContainerIds, containers, mapped, captureTruncated, captureWarnings);
+    }
+
+    /** Flags of the page chrome around the results: a site's own links there are menus. */
+    private static final List<String> PAGE_CHROME = java.util.Arrays.asList("NAV", "HEADER", "FOOTER", "FORM");
+
+    /** Whether the container or one of its ancestors is navigation, header, footer or a form. */
+    private boolean insidePageChrome(String containerId) {
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        RenderedContainerDescriptor current = containersById.get(containerId);
+        while (current != null && seen.add(current.containerId)) {
+            for (String flag : current.semanticFlags) {
+                if (PAGE_CHROME.contains(flag)) {
+                    return true;
+                }
+            }
+            current = containersById.get(current.parentContainerId);
+        }
+        return false;
     }
 
     private static String withoutQuery(String url) {

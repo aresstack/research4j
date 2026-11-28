@@ -196,6 +196,7 @@ public class SearchBrowserWebSearchLiveTest {
             }
             assertFalse("the portal's own search links are no hits: " + hits, hits.contains("cat=")
                     || hits.contains("seite=2"));
+            assertFalse("the portal's menu is no hit: " + hits, hits.contains(page + "hilfe"));
         } finally {
             chatBrowser.stop();
             search.close();

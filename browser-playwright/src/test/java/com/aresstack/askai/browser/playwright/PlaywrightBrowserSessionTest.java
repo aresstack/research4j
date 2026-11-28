@@ -145,7 +145,7 @@ public class PlaywrightBrowserSessionTest {
             }
             captured.add(current.url);
             com.aresstack.askai.browser.render.RenderedPageDocument document =
-                    SyntheticRenderedDocuments.fromState(current, domainKeys, snapshotGeneration);
+                    SyntheticRenderedDocuments.fromState(current, domainKeys, snapshotGeneration, ownSiteResults);
             String warning = captureWarningByUrl.get(current.url);
             if (warning == null) {
                 return document;
@@ -161,6 +161,9 @@ public class PlaywrightBrowserSessionTest {
         public void close() {
             closeCalls++;
         }
+
+        /** Targets on a page's own site that are result blocks (a portal's documents), not navigation. */
+        final java.util.Set<String> ownSiteResults = new java.util.HashSet<String>();
 
         // ---- search tabs (issue #22): start pages typed into, never a result URL
         final List<String> tabHomes = new ArrayList<String>();
@@ -352,6 +355,8 @@ public class PlaywrightBrowserSessionTest {
                 "Trennungsgeld Merkblatt", "http://intranet.test/dokumente/trennungsgeld-merkblatt",
                 "Trennungsgeld Antrag", "http://intranet.test/dokumente/trennungsgeld-antrag",
                 "Trennungsgeldverordnung Hinweise", "http://intranet.test/dokumente/tgv-hinweise"));
+        driver.ownSiteResults.addAll(java.util.Arrays.asList("http://intranet.test/dokumente/trennungsgeld-merkblatt",
+                "http://intranet.test/dokumente/trennungsgeld-antrag", "http://intranet.test/dokumente/tgv-hinweise"));
         PlaywrightBrowserSession s = session(driver,
                 com.aresstack.askai.browser.search.engine.EngineAcquisitionMode.ALL_ENABLED);
         s.setSearchEngines(java.util.Collections.singletonList(com.aresstack.askai.browser.search.engine
@@ -359,7 +364,16 @@ public class PlaywrightBrowserSessionTest {
 
         WebSearchResult hits = s.search("trennungsgeld");
 
-        assertTrue("the portal's own documents are its hits: " + hits.getAttempts(), hits.getItems().size() >= 3);
+        List<String> urls = new ArrayList<String>();
+        for (com.aresstack.askai.browser.WebSearchItem item : hits.getItems()) {
+            urls.add(item.getUrl());
+        }
+        assertEquals("the portal's own documents are its hits, its menu (start page, help) is not: "
+                + hits.getAttempts(), java.util.Arrays.asList("http://intranet.test/dokumente/trennungsgeld-merkblatt",
+                "http://intranet.test/dokumente/trennungsgeld-antrag", "http://intranet.test/dokumente/tgv-hinweise"),
+                urls);
+        assertTrue("the portal is no search provider whose pages research would drop as transit: "
+                + hits.getProviderHosts(), hits.getProviderHosts().isEmpty());
     }
 
     /** Without a chat (the research browser of its own) the search keeps working on the session's page. */
