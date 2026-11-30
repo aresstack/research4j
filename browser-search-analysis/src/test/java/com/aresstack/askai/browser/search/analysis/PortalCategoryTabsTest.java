@@ -94,4 +94,29 @@ public class PortalCategoryTabsTest {
         assertEquals("Formulare", merged.get(0).category);
         assertEquals("Dokumente", merged.get(1).category);
     }
+
+    private static RenderedLinkDescriptor hitUnder(String id, String url, String group) {
+        return new RenderedLinkDescriptor(id, "container-0001", url, url, LinkRedirectResolution.NOT_A_REDIRECT, id, "",
+                "", "", DomainClassification.SAME_HOST, true, new RenderedBox(0, 0, 10, 10), false, group);
+    }
+
+    /** A heading over all hits ("Suchergebnisse") is no category and does not hide the name of the tab. */
+    @Test
+    public void aHeadingOverAllHitsIsNoCategory() {
+        RenderedPageDocument tab = page(hitUnder("a", "https://portal.example/a", "Suchergebnisse"),
+                hitUnder("b", "https://portal.example/b", "Suchergebnisse")).withOwnSiteAsResults()
+                .withGroupLabel("Formulare");
+
+        assertEquals("Formulare", tab.links.get(0).groupLabel);
+        assertEquals("Formulare", tab.links.get(1).groupLabel);
+    }
+
+    @Test
+    public void groupsThatDivideTheHitsStayTheirCategories() {
+        RenderedPageDocument grouped = page(hitUnder("a", "https://portal.example/a", "Dokumente"),
+                hitUnder("b", "https://portal.example/b", "Formulare")).withOwnSiteAsResults();
+
+        assertEquals("Dokumente", grouped.links.get(0).groupLabel);
+        assertEquals("Formulare", grouped.links.get(1).groupLabel);
+    }
 }

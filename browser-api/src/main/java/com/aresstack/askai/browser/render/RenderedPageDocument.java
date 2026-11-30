@@ -65,6 +65,14 @@ public final class RenderedPageDocument {
      * footer, search form): start page, help and login are menus, not documents.
      */
     public RenderedPageDocument withOwnSiteAsResults() {
+        return withOwnSiteAsResults(true);
+    }
+
+    /**
+     * {@link #withOwnSiteAsResults()}; with {@code pageWideGroups} false a group shared by all hits stays their
+     * category: the page shows one group of an exclusive accordion at a time.
+     */
+    public RenderedPageDocument withOwnSiteAsResults(boolean pageWideGroups) {
         String searchPath = withoutQuery(pageUrl);
         List<RenderedLinkDescriptor> mapped = new java.util.ArrayList<RenderedLinkDescriptor>(links.size());
         for (RenderedLinkDescriptor link : links) {
@@ -80,7 +88,35 @@ public final class RenderedPageDocument {
                     link.boundingBox, link.insideHeading, link.groupLabel));
         }
         return new RenderedPageDocument(snapshotId, snapshotGeneration, pageUrl, pageTitle, viewport,
-                documentFingerprint, rootContainerIds, containers, mapped, captureTruncated, captureWarnings);
+                documentFingerprint, rootContainerIds, containers,
+                pageWideGroups ? withoutPageWideGroup(mapped) : mapped, captureTruncated,
+                captureWarnings);
+    }
+
+    /**
+     * The links without a group that every hit of the page shares: a page heading over all hits ("Suchergebnisse")
+     * files nothing into a category, so it must not hide the name of the category tab the page belongs to.
+     */
+    private static List<RenderedLinkDescriptor> withoutPageWideGroup(List<RenderedLinkDescriptor> links) {
+        java.util.Set<String> groups = new java.util.HashSet<String>();
+        for (RenderedLinkDescriptor link : links) {
+            if (link.domainClassification == com.aresstack.askai.browser.domain.DomainClassification.EXTERNAL_DOMAIN
+                    && !link.groupLabel.isEmpty()) {
+                groups.add(link.groupLabel);
+            }
+        }
+        if (groups.size() != 1) {
+            return links;
+        }
+        List<RenderedLinkDescriptor> cleared = new java.util.ArrayList<RenderedLinkDescriptor>(links.size());
+        for (RenderedLinkDescriptor link : links) {
+            cleared.add(link.groupLabel.isEmpty() ? link : new RenderedLinkDescriptor(
+                    link.linkId, link.containerId, link.rawHref, link.resolvedTargetUrl,
+                    link.redirectResolutionStatus, link.visibleText, link.surroundingTextExcerpt,
+                    link.nearestHeadingText, link.displayedDomainText, link.domainClassification, link.visible,
+                    link.boundingBox, link.insideHeading, ""));
+        }
+        return cleared;
     }
 
     /**

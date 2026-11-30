@@ -338,7 +338,7 @@ final class SearchPageGuards {
         return sb.append(']').toString();
     }
 
-    /** The attribute that marks the controls of collapsed groups for {@link PlaywrightDriver#expandCollapsedGroups()}. */
+    /** The attribute that marks the controls of collapsed groups for {@link PlaywrightDriver#markCollapsedGroups()}. */
     static final String EXPAND_MARK = "data-research4j-expand";
 
     /**
@@ -365,4 +365,15 @@ final class SearchPageGuards {
             + "  controls.forEach((c, i) => c.setAttribute('" + EXPAND_MARK + "', String(i)));\n"
             + "  return controls.length;\n"
             + "}";
+
+    /**
+     * Whether the marked group {@code index} is open, or with a negative index whether every marked group is: a
+     * summary's {@code <details>} is open, a disclosure button says {@code aria-expanded=true}.
+     */
+    static String markedGroupOpenScript(int index) {
+        String select = index < 0 ? "'[" + EXPAND_MARK + "]'" : "'[" + EXPAND_MARK + "=\"" + index + "\"]'";
+        return "() => Array.from(document.querySelectorAll(" + select + ")).every(c => c.tagName === 'SUMMARY'\n"
+                + "    ? !!(c.parentElement && c.parentElement.open)\n"
+                + "    : c.getAttribute('aria-expanded') === 'true')";
+    }
 }

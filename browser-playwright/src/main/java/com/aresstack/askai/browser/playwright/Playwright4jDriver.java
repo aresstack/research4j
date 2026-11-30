@@ -1899,43 +1899,60 @@ final class Playwright4jDriver implements PlaywrightDriver {
     }
 
     @Override
-    public int expandCollapsedGroups() throws BrowserException {
+    public int markCollapsedGroups() throws BrowserException {
         owner.check();
         requireOpen();
-        int marked;
         try {
             Object count = readPage(page, SearchPageGuards.MARK_COLLAPSED_GROUPS_SCRIPT);
-            marked = count instanceof Number ? ((Number) count).intValue() : 0;
+            return count instanceof Number ? ((Number) count).intValue() : 0;
         } catch (PlaywrightException ex) {
             throw asBrowserException("Finding the collapsed groups of the result page failed", ex);
         }
-        int opened = 0;
-        for (int i = 0; i < marked; i++) {
-            ElementHandle control = null;
-            try {
-                Locator marks = page.locator("[" + SearchPageGuards.EXPAND_MARK + "='" + i + "']");
-                if (marks.count() == 0) {
-                    continue; // opening an earlier group replaced this part of the page
-                }
-                control = marks.first().elementHandle(
-                        new Locator.ElementHandleOptions().setTimeout(SEARCH_BOX_MEASURE_TIMEOUT_MILLIS));
-                BoundingBox box = control.boundingBox();
-                if (box == null || box.width <= 0 || box.height <= 0) {
-                    continue; // inside a group that is still closed, or not shown at all
-                }
-                // The real, human-paced pointer, as for the pager: never Locator.click, never a script click.
-                if (pointerClickInView(control, box)) {
-                    opened++;
-                }
-            } catch (PlaywrightException unusable) {
-                // a control that cannot be pressed leaves its group closed; the others still open
-            } finally {
-                if (control != null) {
-                    disposeQuietly(control);
-                }
+    }
+
+    @Override
+    public boolean openMarkedGroup(int index) throws BrowserException {
+        owner.check();
+        requireOpen();
+        if (markedGroupOpen(index)) {
+            return true;
+        }
+        ElementHandle control = null;
+        try {
+            Locator marks = page.locator("[" + SearchPageGuards.EXPAND_MARK + "='" + index + "']");
+            if (marks.count() == 0) {
+                return false; // opening another group replaced this part of the page
+            }
+            control = marks.first().elementHandle(
+                    new Locator.ElementHandleOptions().setTimeout(SEARCH_BOX_MEASURE_TIMEOUT_MILLIS));
+            BoundingBox box = control.boundingBox();
+            if (box == null || box.width <= 0 || box.height <= 0) {
+                return false; // inside a group that is still closed, or not shown at all
+            }
+            // The real, human-paced pointer, as for the pager: never Locator.click, never a script click.
+            return pointerClickInView(control, box) && markedGroupOpen(index);
+        } catch (PlaywrightException unusable) {
+            return false; // a control that cannot be pressed leaves its group closed
+        } finally {
+            if (control != null) {
+                disposeQuietly(control);
             }
         }
-        return opened;
+    }
+
+    @Override
+    public boolean markedGroupsOpen() throws BrowserException {
+        owner.check();
+        requireOpen();
+        return markedGroupOpen(-1);
+    }
+
+    private boolean markedGroupOpen(int index) throws BrowserException {
+        try {
+            return Boolean.TRUE.equals(readPage(page, SearchPageGuards.markedGroupOpenScript(index)));
+        } catch (PlaywrightException ex) {
+            throw asBrowserException("Reading whether a group of the result page is open failed", ex);
+        }
     }
 
     @Override
