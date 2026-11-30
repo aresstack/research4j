@@ -48,6 +48,18 @@ interface PlaywrightDriver extends AutoCloseable {
         return null;
     }
 
+    /**
+     * Opens the collapsed groups of the current result page (Angelo 29.11.2026: an intranet portal may file its hits in
+     * groups that start collapsed): closed {@code <details>} and disclosure buttons ({@code aria-expanded=false} with
+     * {@code aria-controls}) outside the page chrome, pressed with real pointer input. Links, tabs and form submit
+     * buttons are never pressed, so the page does not navigate. Called on a search page of the user's own before its
+     * hits are captured.
+     * @return how many groups were opened; 0 when this driver cannot
+     */
+    default int expandCollapsedGroups() throws BrowserException {
+        return 0;
+    }
+
     // ------------------------------------------------------------------ search forms (issue #22, Argos' web_search)
     // Every catalog engine is asked like a person asks it: its start page in a tab of its own, the query typed into
     // the search field with real input, Enter. All engines' tabs are typed into at the same time.

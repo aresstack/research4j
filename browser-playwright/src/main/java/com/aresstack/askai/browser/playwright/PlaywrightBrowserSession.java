@@ -687,6 +687,8 @@ final class PlaywrightBrowserSession implements BrowserSession, EngineGroupSessi
                 boolean housePage = form != null && com.aresstack.askai.browser.search.engine
                         .BrowserSearchEngineCatalog.isSearchPage(engine.getId());
                 boolean derivedOpened = false;
+                // The category tabs of a search page of the user's own, read after its pages (Angelo 29.11.2026).
+                java.util.Map<String, String> categoryTabs = java.util.Collections.<String, String>emptyMap();
                 for (int resultPage = 1; resultPage <= resultPages; resultPage++) {
                     String pageUrl = form != null ? null : engine.pageUrl(endpointIndex, encoded, resultPage);
                     if (form == null && pageUrl == null) {
@@ -775,6 +777,10 @@ final class PlaywrightBrowserSession implements BrowserSession, EngineGroupSessi
                     // blocks, primary links, snippets. Navigation targets are the RESOLVED direct URLs.
                     com.aresstack.askai.browser.render.RenderedPageDocument document;
                     try {
+                        if (com.aresstack.askai.browser.search.engine.BrowserSearchEngineCatalog
+                                .isSearchPage(engine.getId())) {
+                            driver.expandCollapsedGroups(); // a portal's collapsed categories hold hits too
+                        }
                         document = driver.captureRenderedPage(domainKeys, ++snapshotGeneration);
                     } catch (BrowserException captureFailed) {
                         attempts.add(attempt(host,
@@ -809,6 +815,7 @@ final class PlaywrightBrowserSession implements BrowserSession, EngineGroupSessi
                     // rescue (AI layout repair, link harvest) works per captured page.
                     CapturedPageVerdict verdict = consumer.accept(document, host, attempts);
                     if (housePage && resultPage == 1) {
+                        categoryTabs = document.categoryTabs(query.trim());
                         if (verdict == CapturedPageVerdict.DELIVERED) {
                             SearchUrl searchUrl = deriveSearchUrl(page.getUrl(), query.trim());
                             if (searchUrl != null) {
@@ -824,6 +831,38 @@ final class PlaywrightBrowserSession implements BrowserSession, EngineGroupSessi
                         engineDelivered = true;
                     } else if (verdict == CapturedPageVerdict.EMPTY) {
                         break;
+                    }
+                }
+                // Each category tab of the portal is a hit list of its own: its hits carry the tab's name. A tab that
+                // shows hits already read (an "all" tab, tabs that only scroll) is not read twice.
+                for (java.util.Map.Entry<String, String> tab : categoryTabs.entrySet()) {
+                    if (engineDelayMillis > 0) {
+                        paceBeforeRepeatRequest(engineDelayMillis);
+                    }
+                    String tabHost = domainKeys.resolve(tab.getValue()).getHost();
+                    try {
+                        open(tab.getValue());
+                        driver.expandCollapsedGroups();
+                        com.aresstack.askai.browser.render.RenderedPageDocument tabPage =
+                                driver.captureRenderedPage(domainKeys, ++snapshotGeneration);
+                        if (tabPage == null) {
+                            break;
+                        }
+                        tabPage = tabPage.withOwnSiteAsResults().withGroupLabel(tab.getKey());
+                        java.util.Set<String> results = externalTargets(tabPage);
+                        if (results.isEmpty() || !resultPagesRead.add(results)) {
+                            continue;
+                        }
+                        if (consumer.accept(tabPage, tabHost, attempts) == CapturedPageVerdict.DELIVERED) {
+                            engineDelivered = true;
+                        }
+                    } catch (BrowserException tabFailed) {
+                        if (tabFailed.getMessage() != null && tabFailed.getMessage().contains("BROWSER_CLOSED")) {
+                            throw tabFailed;
+                        }
+                        attempts.add(attempt(tabHost,
+                                com.aresstack.askai.browser.LegacySearchAttemptOutcome.NAVIGATION_FAILED,
+                                "category tab " + tab.getKey() + ": " + bounded(tabFailed.getMessage())));
                     }
                 }
                 if (endpointReached && engineDelivered) {
